@@ -15,6 +15,14 @@
 
 编辑器公开可见。只有能写入仓库的人才能发布。不要放入客户图纸、私人联系方式、授权码或其他不宜公开的内容。
 
+## 讲师介绍
+
+直接分享[关于我](https://mould-ai-creator.github.io/#about)、[讲师名片](https://mould-ai-creator.github.io/#speaker)或[演讲邀约](https://mould-ai-creator.github.io/#hello-speaker)。
+
+- 在编辑器的「个人信息」里可以改姓名、职务、讲师身份、学历、认证、荣誉和寄语。「专业方向」每行一项，例如「材料选型｜平衡性能与成本」。
+- 「成果」栏目可以分别修改数值、单位和说明。2025 年研发降本是团队成果。
+- speaker.png 是原始讲师名片，页面从这张图中显示照片。编辑文字不会改动原图。换图时保留原来的头像位置和比例，或调整 style.css 中的 .portrait img 定位。
+
 ## 图片与视频
 
 - 新项目可先从[上传文件](https://github.com/Mould-AI-Creator/mould-ai-creator.github.io/upload/main)上传封面，与首页放在同一层，再在编辑页填写完整文件名，例如 work-02.jpg。

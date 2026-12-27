@@ -46,6 +46,11 @@
     .hint,.help { color:var(--muted); font-size:13px; line-height:1.6 }
     .hint { margin:-10px 0 20px }
     .fields { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:20px 22px }
+    .fields h3 { grid-column:1/-1; margin-top:10px; padding-top:20px; border-top:1px solid var(--line); font-size:18px }
+    .stat { margin:0 0 20px; padding:14px 20px 20px; min-width:0; background:white; border:1px solid var(--line); border-radius:7px }
+    .stat legend { padding:0 6px; font-weight:600 }
+    .stat .fields { grid-template-columns:1fr 1fr 3fr; gap:14px }
+    .help.attention { color:var(--rust) }
     label { display:flex; flex-direction:column; gap:7px; font-size:15px; font-weight:600; min-width:0 }
     label.wide { grid-column:1/-1 }
     label .help { font-weight:400 }
@@ -89,7 +94,7 @@
       :root { --bar:66px }
       .workspace { display:block; padding-top:22px }
       aside { position:static; margin-bottom:24px }
-      nav { grid-template-columns:1.25fr 1fr 1fr 1fr; border:1px solid var(--line) }
+      nav { grid-template-columns:minmax(72px,1.6fr) repeat(4,minmax(44px,1fr)); border:1px solid var(--line) }
       nav button { justify-content:center; border:0; padding:12px 2px; font-size:15px }
       nav button[aria-current] { box-shadow:inset 0 -3px var(--orange) }
       nav .index { display:none }
@@ -105,6 +110,9 @@
       .actions { gap:6px }
       h2 { font-size:21px }
       .fields { grid-template-columns:minmax(0,1fr); gap:16px }
+      .stat { padding:10px 14px 16px }
+      .stat .fields { grid-template-columns:repeat(2,minmax(0,1fr)) }
+      .stat label:last-child { grid-column:1/-1 }
       details .fields,summary { padding:15px }
       summary { gap:10px; font-size:16px }
       .manage { padding:10px; gap:4px }
@@ -202,12 +210,21 @@
     const sections = {
       profile: {
         label:'个人信息',
+        groups:{fullName:'讲师履历',email:'联系方式'},
         fields:[
           ['name','显示名称'], ['greeting','首页问候语'],
           ['title1','首页标题 · 第一行'], ['title2','首页标题 · 第二行'],
           ['intro','首页简介','short'], ['about','关于我','long'],
-          ['email','公开邮箱（可选）','email'], ['wechat','公开微信号（可选）','wide','仅作补充文字。更换二维码请在仓库中替换 wechat.png。']
+          ['fullName','姓名'], ['position','职务'],
+          ['lecturer','讲师身份','wide'], ['qualifications','学历与认证','wide'],
+          ['awards','荣誉','short'], ['specialties','专业方向','list','每行一项。可以用「｜」分隔方向与说明，例如「材料选型｜平衡性能与成本」。'],
+          ['motto','寄语','short'],
+          ['email','公开邮箱（可选）','email'], ['wechat','公开微信号（可选）',null,'仅作补充文字。更换二维码请在仓库中替换 wechat.png。']
         ]
+      },
+      stats: {
+        label:'成果', hint:'按展示顺序修改四项数据。数值和单位分开填，例如「17」和「年」。',
+        fields:[['value','数值'],['unit','单位'],['label','成果说明']]
       },
       history: {
         label:'经历', unit:'经历', hint:'按这里的顺序展示，可以填写年份或一个时间段。',
@@ -236,6 +253,8 @@
     const controls = new Map();
     const indexLabel = i => String(i + 1).padStart(2,'0');
     const records = key => key === 'profile' ? [draft.profile] : draft[key];
+    const required = new Set(['title','name','date','value','label','specialties']);
+    const specialtyCount = text => text.split(/\r?\n/).filter(line => line.trim()).length;
     const modified = () => {
       if (dirty) return;
       dirty = true;
@@ -245,7 +264,7 @@
 
     function validate(key, value) {
       const text = String(value ?? '');
-      if (['title','name','date'].includes(key) && !text.trim()) return '请填写这一项。';
+      if (required.has(key) && !text.trim()) return '请填写这一项。';
       if (key === 'image' && text && !/^[\p{L}\p{N}_-][\p{L}\p{N}_. -]*\.(?:avif|gif|jpe?g|png|svg|webp)$/iu.test(text)) {
         return '只填图片文件名，例如 work-01.webp，不要填写路径或网址。';
       }
@@ -271,10 +290,12 @@
       const group = new Map();
       controls.set(record, group);
       for (const [key, label, kind, help] of sections[active].fields) {
-        const multiline = kind === 'short' || kind === 'long';
+        const groupName = sections[active].groups?.[key];
+        if (groupName) grid.append(element('h3',groupName));
+        const multiline = ['short','long','list'].includes(kind);
         const wrap = element('label', label, multiline || kind === 'wide' ? 'wide' : '');
         const input = element(multiline ? 'textarea' : kind === 'type' ? 'select' : 'input');
-        if (multiline) input.rows = kind === 'short' ? 3 : 8;
+        if (multiline) input.rows = kind === 'short' ? 3 : kind === 'list' ? 5 : 8;
         if (kind === 'type') {
           for (const type of ['工具','三维','创作']) input.add(new Option(type,type));
         }
@@ -282,7 +303,7 @@
         input.name = key;
         input.autocomplete = 'off';
         input.value = record[key] ?? '';
-        input.required = ['name','title','date'].includes(key);
+        input.required = required.has(key);
         input.setCustomValidity(validate(key, input.value));
         input.addEventListener('input', () => {
           record[key] = input.value;
@@ -292,7 +313,19 @@
         });
         group.set(key,input);
         wrap.append(input);
-        if (help) wrap.append(element('span',help,'help'));
+        if (help) {
+          const hint = element('span',help,'help');
+          if (kind === 'list') {
+            const showCount = () => {
+              const count = specialtyCount(input.value);
+              hint.textContent = help + '已填写 ' + count + ' 项。';
+              hint.classList.toggle('attention', count === 0);
+            };
+            showCount();
+            input.addEventListener('input', showCount);
+          }
+          wrap.append(hint);
+        }
         grid.append(wrap);
       }
       return grid;
@@ -332,6 +365,15 @@
       editor.replaceChildren(head);
       if (active === 'profile') {
         editor.append(renderFields(draft.profile));
+        return;
+      }
+      if (active === 'stats') {
+        editor.append(element('p',section.hint,'hint'));
+        draft.stats.forEach((record,i) => {
+          const item = element('fieldset',undefined,'stat');
+          item.append(element('legend','成果 ' + indexLabel(i)),renderFields(record));
+          editor.append(item);
+        });
         return;
       }
       const add = button('＋ 新增' + section.unit, addRecord);
@@ -451,7 +493,7 @@
     }
 
     function start() {
-      if (!window.SITE?.profile || !['history','projects','notes'].every(key => Array.isArray(window.SITE[key]))) {
+      if (!window.SITE?.profile || !['stats','history','projects','notes'].every(key => Array.isArray(window.SITE[key]))) {
         $('state').textContent = '没有读到完整网站内容，请确认 content.js 与本页在同一目录，刷新重试。';
         return;
       }

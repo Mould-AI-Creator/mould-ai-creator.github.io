@@ -81,6 +81,27 @@
     title('#title1',profile.title1);title('#title2',profile.title2);
     $('#intro').textContent=profile.intro;
     paragraphs($('#about-text'),profile.about);
+    $('#real-name').textContent=profile.fullName||profile.name;
+    for(const id of ['position','lecturer','qualifications','motto']){
+      const field=$('#'+id);
+      field.textContent=profile[id]||'';field.hidden=!profile[id];
+    }
+    $('#awards').hidden=!profile.awards;
+    $('#awards p').textContent=profile.awards||'';
+    $('#timeline').hidden=!history.length;
+    $('#stats').replaceChildren(...(data.stats||[]).map(stat=>{
+      const block=el('div');
+      const value=el('dd',stat.value);
+      value.append(el('span',stat.unit));
+      block.append(el('dt',stat.label),value);
+      return block;
+    }));
+    $('#specialties').replaceChildren(...(profile.specialties||'').split('\n').map(s=>s.trim()).filter(Boolean).map(line=>{
+      const li=el('li'), parts=line.split(/[｜|]/);
+      if(parts.length>1) li.append(el('strong',parts.shift()));
+      li.append(el('span',parts.join('｜')));
+      return li;
+    }));
     $('#history').replaceChildren(...history.map(x=>{
       const li=el('li');
       li.append(el('span',x.year),el('h3',x.title),el('p',x.text));
@@ -175,19 +196,19 @@
     inside.append(el('div',label,'kicker'),h);
     document.title=text+' | '+data.profile.name;
   }
-  function hello(project){
+  function hello(project,speaking=false){
     const {name,wechat,email}=data.profile;
     reader.className='hello';
-    head('微信交流','添加'+name+'的微信');
+    head(speaking?'讲师邀约':'微信交流','添加'+name+'的微信');
     const hint=el('p','用微信扫一扫，或保存二维码后在微信中识别。','caption');
     const img=photo('wechat.png','添加'+name+'的微信二维码','eager');
-    const intro=project?name+'你好，我想了解「'+project.title+'」。':'请备注你想了解的工具或合作方向。';
+    const intro=speaking?name+'你好，我想邀请你做一次技术分享，方便沟通主题、听众和时间吗？':project?name+'你好，我想了解「'+project.title+'」。':'请备注你想了解的工具或合作方向。';
     inside.append(img,hint,el('p',intro));
     if(wechat) inside.append(el('p','微信号　'+wechat));
     const buttons=el('div',null,'actions');
     const save=link('wechat.png','保存二维码','button ink');save.download='wechat.png';
     buttons.append(save);
-    if(project){
+    if(project||speaking){
       const b=el('button','复制开场白','button outline');
       b.onclick=async()=>{
         try{await navigator.clipboard.writeText(intro);b.textContent='已复制'}
@@ -217,7 +238,7 @@
     const id=location.hash.slice(1);
     const project=data.projects.find(x=>'work-'+x.id===id),note=data.notes.find(x=>'note-'+x.id===id);
     const contact=id==='hello'||id.startsWith('hello-');
-    if(!project&&!note&&!contact&&id!=='diagram'){
+    if(!project&&!note&&!contact&&id!=='speaker'&&id!=='diagram'){
       if(reader.open) reader.close();
       inside.replaceChildren();document.title=baseTitle;
       if(focusBefore?.isConnected) focusBefore.focus({preventScroll:true});
@@ -225,7 +246,18 @@
     }
     if(!reader.open) focusBefore=document.activeElement;
     reader.className='';inside.replaceChildren();
-    if(contact) hello(data.projects.find(x=>'hello-'+x.id===id));
+    if(contact) hello(data.projects.find(x=>'hello-'+x.id===id),id==='hello-speaker');
+    else if(id==='speaker'){
+      reader.className='speaker';
+      head('讲师介绍',data.profile.fullName||data.profile.name);
+      const picture=link('speaker.png','');
+      picture.target='_blank';picture.rel='noopener';picture.setAttribute('aria-label','在新标签页查看讲师名片原图');
+      picture.append(photo('speaker.png','郑永生讲师介绍原图','eager'));
+      const actions=el('div',null,'actions');
+      const save=link('speaker.png','保存名片','button outline');save.download='郑老师-讲师介绍.png';
+      actions.append(save,link('#hello-speaker','邀请我分享','button ink'));
+      inside.append(picture,el('p','点图片查看原图，手机上可长按保存。','caption'),actions);
+    }
     else if(id==='diagram'){
       reader.className='diagram';
       head('FIG. 01   /   AI 生成示意图','注塑模具拆解');
