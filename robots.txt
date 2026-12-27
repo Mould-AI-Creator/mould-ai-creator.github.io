@@ -1,0 +1,3 @@
+User-agent: *
+Allow: /
+Sitemap: https://mould-ai-creator.github.io/sitemap.xml
